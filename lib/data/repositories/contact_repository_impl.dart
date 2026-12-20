@@ -1,7 +1,6 @@
 import '../../domain/entities/contact.dart';
 import '../../domain/repositories/contact_repository.dart';
 import '../local/contact_local_datasource.dart';
-import '../models/contact_model.dart';
 import '../remote/contact_remote_datasource.dart';
 
 /// Real implementation of [ContactRepository].
