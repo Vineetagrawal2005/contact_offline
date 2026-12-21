@@ -115,7 +115,7 @@ class ContactDetailScreen extends ConsumerWidget {
     ref.invalidate(contactDetailProvider(contactId));
 
     if (context.mounted) {
-      context.pop();
+      Navigator.of(context).pop();
     }
   }
 }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+
 
 import '../../domain/entities/contact.dart';
 import '../providers/contact_list_provider.dart';
@@ -104,7 +104,7 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
       await ref.read(contactListProvider.notifier).loadFromLocal();
 
       if (mounted) {
-        context.pop();
+        Navigator.of(context).pop();
       }
     } catch (_) {
       if (mounted) {
