@@ -37,9 +37,12 @@ class ContactDetailScreen extends ConsumerWidget {
           }
 
           final imageUrl = contact.image.trim();
-          return ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 700),
+              child: ListView(
+                padding: const EdgeInsets.all(24),
+                children: [
               Center(
                 child: CircleAvatar(
                   radius: 40,
@@ -74,6 +77,8 @@ class ContactDetailScreen extends ConsumerWidget {
                 ),
               ),
             ],
+              ),
+            ),
           );
         },
       ),

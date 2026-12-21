@@ -145,12 +145,15 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
       appBar: AppBar(
         title: Text(widget.isEdit ? 'Edit contact' : 'Create contact'),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formKey,
+              child: ListView(
+                children: [
               TextFormField(
                 controller: _firstNameController,
                 decoration: const InputDecoration(labelText: 'First name'),
@@ -193,7 +196,9 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
                       : const Text('Save'),
                 ),
               ),
-            ],
+              ],
+              ),
+            ),
           ),
         ),
       ),
