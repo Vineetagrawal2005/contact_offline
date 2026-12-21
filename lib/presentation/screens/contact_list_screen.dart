@@ -1,0 +1,234 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../domain/entities/contact.dart';
+import '../providers/contact_list_provider.dart';
+
+class ContactListScreen extends ConsumerStatefulWidget {
+  const ContactListScreen({super.key});
+
+  @override
+  ConsumerState<ContactListScreen> createState() => _ContactListScreenState();
+}
+
+class _ContactListScreenState extends ConsumerState<ContactListScreen> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+
+    // Load contacts after the first frame.
+    Future.microtask(() {
+      ref.read(contactListProvider.notifier).loadInitial();
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 200) {
+      ref.read(contactListProvider.notifier).loadMore();
+    }
+  }
+
+  Future<void> _onRefresh() async {
+    await ref.read(contactListProvider.notifier).refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(contactListProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Contacts'),
+      ),
+      body: _buildBody(state),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => context.go('/contacts/new'),
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _buildBody(ContactListState state) {
+    // Initial loading (no data yet)
+    if (state.isLoading && state.contacts.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    // Error with no cached data
+    if (state.errorMessage != null && state.contacts.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                state.errorMessage!,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () {
+                  ref.read(contactListProvider.notifier).loadInitial();
+                },
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Empty state (including offline with no cache)
+    if (state.contacts.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _onRefresh,
+        child: ListView(
+          children: const [
+            SizedBox(height: 120),
+            Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'No contacts found.\nIf you are offline, connect to internet and pull to refresh.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Loaded list
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      child: ListView.builder(
+        controller: _scrollController,
+        itemCount: state.contacts.length + 1,
+        itemBuilder: (context, index) {
+          if (index == state.contacts.length) {
+            return _buildFooter(state);
+          }
+
+          final contact = state.contacts[index];
+          return _ContactRow(
+            contact: contact,
+            onTap: () => context.go('/contacts/${contact.id}'),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildFooter(ContactListState state) {
+    if (state.isLoadingMore) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (state.errorMessage != null) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Text(state.errorMessage!, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () {
+                ref.read(contactListProvider.notifier).loadMore();
+              },
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (!state.hasMore) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Center(child: Text('No more contacts')),
+      );
+    }
+
+    return const SizedBox(height: 24);
+  }
+}
+
+class _ContactRow extends StatelessWidget {
+  final Contact contact;
+  final VoidCallback onTap;
+
+  const _ContactRow({required this.contact, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = contact.fullName;
+    final email = contact.email.trim().isEmpty ? 'No email' : contact.email;
+    final phone = contact.phone.trim().isEmpty ? 'No phone' : contact.phone;
+    final imageUrl = contact.image.trim();
+
+    return ListTile(
+      leading: CircleAvatar(
+        backgroundImage: imageUrl.isNotEmpty ? NetworkImage(imageUrl) : null,
+        child: imageUrl.isEmpty ? const Icon(Icons.person) : null,
+      ),
+      title: Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        '$email\n$phone',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      isThreeLine: true,
+      trailing: _SyncBadge(status: contact.syncStatus),
+      onTap: onTap,
+    );
+  }
+}
+
+class _SyncBadge extends StatelessWidget {
+  final SyncStatus status;
+
+  const _SyncBadge({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = switch (status) {
+      SyncStatus.synced => 'Synced',
+      SyncStatus.pending => 'Pending',
+      SyncStatus.failed => 'Failed',
+    };
+
+    return Text(
+      label,
+      style: TextStyle(
+        fontSize: 12,
+        color: switch (status) {
+          SyncStatus.synced => Colors.green,
+          SyncStatus.pending => Colors.orange,
+          SyncStatus.failed => Colors.red,
+        },
+      ),
+    );
+  }
+}
