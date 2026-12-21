@@ -10,6 +10,7 @@ class ContactListState {
   final bool isLoadingMore;
   final bool hasMore;
   final String? errorMessage;
+  final String searchQuery;
 
   const ContactListState({
     this.contacts = const [],
@@ -17,7 +18,10 @@ class ContactListState {
     this.isLoadingMore = false,
     this.hasMore = true,
     this.errorMessage,
+    this.searchQuery = '',
   });
+
+  bool get isSearchMode => searchQuery.trim().isNotEmpty;
 
   ContactListState copyWith({
     List<Contact>? contacts,
@@ -26,6 +30,7 @@ class ContactListState {
     bool? hasMore,
     String? errorMessage,
     bool clearError = false,
+    String? searchQuery,
   }) {
     return ContactListState(
       contacts: contacts ?? this.contacts,
@@ -33,12 +38,16 @@ class ContactListState {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       hasMore: hasMore ?? this.hasMore,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      searchQuery: searchQuery ?? this.searchQuery,
     );
   }
 }
 
 class ContactListNotifier extends Notifier<ContactListState> {
   static const int pageSize = 20;
+
+  // Used to ignore stale search responses.
+  int _searchRequestId = 0;
 
   @override
   ContactListState build() {
@@ -88,6 +97,12 @@ class ContactListNotifier extends Notifier<ContactListState> {
 
   /// Pull-to-refresh: re-sync page 1 from API, then read local DB.
   Future<void> refresh() async {
+    // During search we just re-run the local search.
+    if (state.isSearchMode) {
+      await search(state.searchQuery);
+      return;
+    }
+
     state = state.copyWith(clearError: true);
     try {
       final repo = ref.read(contactRepositoryProvider);
@@ -117,6 +132,7 @@ class ContactListNotifier extends Notifier<ContactListState> {
   /// Loads next page from API and saves to local DB, then reads local DB.
   Future<void> loadMore() async {
     if (state.isLoading || state.isLoadingMore || !state.hasMore) return;
+    if (state.isSearchMode) return; // no pagination during local search
 
     state = state.copyWith(isLoadingMore: true, clearError: true);
     try {
@@ -140,6 +156,41 @@ class ContactListNotifier extends Notifier<ContactListState> {
         errorMessage: 'Something went wrong. Please try again.',
       );
     }
+  }
+
+  /// Searches contacts locally by name/email.
+  /// Uses request id so old (slow) results cannot replace newer ones.
+  Future<void> search(String query) async {
+    final trimmed = query.trim();
+    state = state.copyWith(searchQuery: query, clearError: true);
+
+    if (trimmed.isEmpty) {
+      // Search cleared: show normal local list again.
+      _searchRequestId++;
+      final repo = ref.read(contactRepositoryProvider);
+      final local = await repo.getLocalContacts();
+      state = state.copyWith(
+        contacts: local,
+        isLoading: false,
+        hasMore: local.length >= pageSize,
+      );
+      return;
+    }
+
+    final requestId = ++_searchRequestId;
+    state = state.copyWith(isLoading: true);
+
+    final repo = ref.read(contactRepositoryProvider);
+    final results = await repo.searchLocalContacts(trimmed);
+
+    // Ignore stale response.
+    if (requestId != _searchRequestId) return;
+
+    state = state.copyWith(
+      contacts: results,
+      isLoading: false,
+      hasMore: false, // local search returns full matches
+    );
   }
 }
 

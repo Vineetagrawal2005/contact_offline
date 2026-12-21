@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +16,8 @@ class ContactListScreen extends ConsumerStatefulWidget {
 
 class _ContactListScreenState extends ConsumerState<ContactListScreen> {
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -28,6 +32,8 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
@@ -39,6 +45,14 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
     if (position.pixels >= position.maxScrollExtent - 200) {
       ref.read(contactListProvider.notifier).loadMore();
     }
+  }
+
+  void _onSearchChanged(String value) {
+    // Debounce: wait 350ms after the user stops typing.
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      ref.read(contactListProvider.notifier).search(value);
+    });
   }
 
   Future<void> _onRefresh() async {
@@ -53,7 +67,32 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
       appBar: AppBar(
         title: const Text('Contacts'),
       ),
-      body: _buildBody(state),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
+              decoration: InputDecoration(
+                hintText: 'Search by name or email',
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+                suffixIcon: state.searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          _onSearchChanged('');
+                        },
+                      )
+                    : null,
+              ),
+            ),
+          ),
+          Expanded(child: _buildBody(state)),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => context.go('/contacts/new'),
         child: const Icon(Icons.add),
@@ -92,20 +131,20 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
       );
     }
 
-    // Empty state (including offline with no cache)
+    // Empty state
     if (state.contacts.isEmpty) {
+      final message = state.isSearchMode
+          ? 'No contacts match your search.'
+          : 'No contacts found.\nIf you are offline, connect to internet and pull to refresh.';
       return RefreshIndicator(
         onRefresh: _onRefresh,
         child: ListView(
-          children: const [
-            SizedBox(height: 120),
+          children: [
+            const SizedBox(height: 120),
             Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'No contacts found.\nIf you are offline, connect to internet and pull to refresh.',
-                  textAlign: TextAlign.center,
-                ),
+                padding: const EdgeInsets.all(24),
+                child: Text(message, textAlign: TextAlign.center),
               ),
             ),
           ],
@@ -142,7 +181,7 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
       );
     }
 
-    if (state.errorMessage != null) {
+    if (state.errorMessage != null && !state.isSearchMode) {
       return Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -160,7 +199,7 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
       );
     }
 
-    if (!state.hasMore) {
+    if (!state.hasMore && !state.isSearchMode) {
       return const Padding(
         padding: EdgeInsets.all(16),
         child: Center(child: Text('No more contacts')),
