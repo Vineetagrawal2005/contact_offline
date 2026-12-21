@@ -18,6 +18,7 @@ class SyncService {
   final SyncQueueLocalDataSource queueDataSource;
   final Connectivity connectivity;
   Future<void> Function()? onSyncFinished;
+  final Future<void> Function(Duration duration) _wait;
 
   StreamSubscription<List<ConnectivityResult>>? _subscription;
   bool _isFlushing = false;
@@ -28,7 +29,9 @@ class SyncService {
     required this.queueDataSource,
     this.onSyncFinished,
     Connectivity? connectivity,
-  }) : connectivity = connectivity ?? Connectivity();
+    Future<void> Function(Duration duration)? wait,
+  })  : connectivity = connectivity ?? Connectivity(),
+        _wait = wait ?? Future.delayed;
 
   void start() {
     // Listen for connectivity changes and flush when online.
@@ -169,7 +172,7 @@ class SyncService {
     );
 
     final delaySeconds = _backoffSeconds(newRetryCount);
-    await Future.delayed(Duration(seconds: delaySeconds));
+    await _wait(Duration(seconds: delaySeconds));
 
     // Try again only if still online.
     final online = await _hasInternet();
