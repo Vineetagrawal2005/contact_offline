@@ -81,14 +81,13 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: TextField(
               controller: _searchController,
               onChanged: _onSearchChanged,
               decoration: InputDecoration(
                 hintText: 'Search by name or email',
                 prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
                 suffixIcon: state.searchQuery.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear),
@@ -234,24 +233,38 @@ class _ContactRow extends StatelessWidget {
     final phone = contact.phone.trim().isEmpty ? 'No phone' : contact.phone;
     final imageUrl = contact.image.trim();
 
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundImage: imageUrl.isNotEmpty ? NetworkImage(imageUrl) : null,
-        child: imageUrl.isEmpty ? const Icon(Icons.person) : null,
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Colors.grey.shade200),
       ),
-      title: Text(
-        name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: CircleAvatar(
+          radius: 24,
+          backgroundImage: imageUrl.isNotEmpty ? NetworkImage(imageUrl) : null,
+          child: imageUrl.isEmpty ? const Icon(Icons.person) : null,
+        ),
+        title: Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            '$email\n$phone',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        isThreeLine: true,
+        trailing: _SyncBadge(status: contact.syncStatus),
+        onTap: onTap,
       ),
-      subtitle: Text(
-        '$email\n$phone',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      isThreeLine: true,
-      trailing: _SyncBadge(status: contact.syncStatus),
-      onTap: onTap,
     );
   }
 }
@@ -269,15 +282,21 @@ class _SyncBadge extends StatelessWidget {
       SyncStatus.failed => 'Failed',
     };
 
-    return Text(
-      label,
-      style: TextStyle(
-        fontSize: 12,
-        color: switch (status) {
-          SyncStatus.synced => Colors.green,
-          SyncStatus.pending => Colors.orange,
-          SyncStatus.failed => Colors.red,
-        },
+    final color = switch (status) {
+      SyncStatus.synced => Colors.green,
+      SyncStatus.pending => Colors.orange,
+      SyncStatus.failed => Colors.red,
+    };
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w600),
       ),
     );
   }
