@@ -20,4 +20,18 @@ abstract class ContactRepository {
 
   /// Clears local contacts and re-syncs the first page from the API.
   Future<void> refreshContacts({required int limit});
+
+  /// Creates a contact locally and queues it for sync.
+  Future<Contact> createContact({
+    required String firstName,
+    required String lastName,
+    required String email,
+    required String phone,
+  });
+
+  /// Updates a contact locally and queues it for sync.
+  Future<Contact> updateContact(Contact contact);
+
+  /// Deletes a contact locally and queues it for sync.
+  Future<void> deleteContact(int id);
 }

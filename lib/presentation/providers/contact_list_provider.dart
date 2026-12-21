@@ -158,6 +158,20 @@ class ContactListNotifier extends Notifier<ContactListState> {
     }
   }
 
+  /// Reloads the list from local DB only (no API call).
+  Future<void> loadFromLocal() async {
+    final repo = ref.read(contactRepositoryProvider);
+    final local = await repo.getLocalContacts();
+    state = state.copyWith(
+      contacts: local,
+      isLoading: false,
+      isLoadingMore: false,
+      hasMore: local.length >= pageSize,
+      clearError: true,
+      searchQuery: '',
+    );
+  }
+
   /// Searches contacts locally by name/email.
   /// Uses request id so old (slow) results cannot replace newer ones.
   Future<void> search(String query) async {
