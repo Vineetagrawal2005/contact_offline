@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../domain/entities/contact.dart';
 import '../providers/contact_list_provider.dart';
+import '../providers/providers.dart';
 
 class ContactListScreen extends ConsumerStatefulWidget {
   const ContactListScreen({super.key});
@@ -66,6 +67,16 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Contacts'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.sync),
+            tooltip: 'Retry failed sync',
+            onPressed: () async {
+              await ref.read(syncServiceProvider).retryFailed();
+              await ref.read(contactListProvider.notifier).loadFromLocal();
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [

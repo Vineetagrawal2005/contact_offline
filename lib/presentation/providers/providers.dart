@@ -7,6 +7,7 @@ import '../../data/local/sync_queue_local_datasource.dart';
 import '../../data/remote/contact_remote_datasource.dart';
 import '../../data/remote/dio_client.dart';
 import '../../data/repositories/contact_repository_impl.dart';
+import '../../data/sync/sync_service.dart';
 import '../../domain/entities/contact.dart';
 import '../../domain/repositories/contact_repository.dart';
 
@@ -56,4 +57,18 @@ final contactRepositoryProvider = Provider<ContactRepository>((ref) {
 final contactDetailProvider = FutureProvider.family<Contact?, int>((ref, id) async {
   final repo = ref.watch(contactRepositoryProvider);
   return repo.getLocalContactById(id);
+});
+
+/// Sync service that flushes queued jobs when connectivity returns.
+final syncServiceProvider = Provider<SyncService>((ref) {
+  final service = SyncService(
+    remoteDataSource: ref.watch(contactRemoteDataSourceProvider),
+    localDataSource: ref.watch(contactLocalDataSourceProvider),
+    queueDataSource: ref.watch(syncQueueLocalDataSourceProvider),
+  );
+  service.start();
+  ref.onDispose(() {
+    service.dispose();
+  });
+  return service;
 });
