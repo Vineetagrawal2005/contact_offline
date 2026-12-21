@@ -64,6 +64,11 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(contactListProvider);
 
+    // Keep search field in sync when search is cleared programmatically.
+    if (!state.isSearchMode && _searchController.text.isNotEmpty) {
+      _searchController.clear();
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Contacts'),
@@ -82,31 +87,9 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 900),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: _onSearchChanged,
-                    decoration: InputDecoration(
-                      hintText: 'Search by name or email',
-                      prefixIcon: const Icon(Icons.search),
-                      isDense: true,
-                      suffixIcon: state.searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: () {
-                                _searchController.clear();
-                                _onSearchChanged('');
-                              },
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-                Expanded(child: _buildBody(state)),
-              ],
+            child: RefreshIndicator(
+              onRefresh: _onRefresh,
+              child: _buildList(state),
             ),
           ),
         ),
@@ -118,34 +101,67 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
     );
   }
 
-  Widget _buildBody(ContactListState state) {
+  Widget _buildSearchField(ContactListState state) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: TextField(
+        controller: _searchController,
+        onChanged: _onSearchChanged,
+        decoration: InputDecoration(
+          hintText: 'Search by name or email',
+          prefixIcon: const Icon(Icons.search),
+          isDense: true,
+          suffixIcon: state.searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    _searchController.clear();
+                    _onSearchChanged('');
+                  },
+                )
+              : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildList(ContactListState state) {
     // Initial loading (no data yet)
     if (state.isLoading && state.contacts.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildSearchField(state),
+          const SizedBox(height: 120),
+          const Center(child: CircularProgressIndicator()),
+        ],
+      );
     }
 
     // Error with no cached data
     if (state.errorMessage != null && state.contacts.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                state.errorMessage!,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: () {
-                  ref.read(contactListProvider.notifier).loadInitial();
-                },
-                child: const Text('Retry'),
-              ),
-            ],
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildSearchField(state),
+          const SizedBox(height: 80),
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(state.errorMessage!, textAlign: TextAlign.center),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: () {
+                    ref.read(contactListProvider.notifier).loadInitial();
+                  },
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       );
     }
 
@@ -154,40 +170,40 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
       final message = state.isSearchMode
           ? 'No contacts match your search.'
           : 'No contacts found.\nIf you are offline, connect to internet and pull to refresh.';
-      return RefreshIndicator(
-        onRefresh: _onRefresh,
-        child: ListView(
-          children: [
-            const SizedBox(height: 120),
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(message, textAlign: TextAlign.center),
-              ),
-            ),
-          ],
-        ),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildSearchField(state),
+          const SizedBox(height: 120),
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(message, textAlign: TextAlign.center),
+          ),
+        ],
       );
     }
 
-    // Loaded list
-    return RefreshIndicator(
-      onRefresh: _onRefresh,
-      child: ListView.builder(
-        controller: _scrollController,
-        itemCount: state.contacts.length + 1,
-        itemBuilder: (context, index) {
-          if (index == state.contacts.length) {
-            return _buildFooter(state);
-          }
+    // Loaded list (search field is the first item)
+    return ListView.builder(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      itemCount: state.contacts.length + 2, // +1 search field, +1 footer
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return _buildSearchField(state);
+        }
 
-          final contact = state.contacts[index];
-          return _ContactRow(
-            contact: contact,
-            onTap: () => context.go('/contacts/${contact.id}'),
-          );
-        },
-      ),
+        final contactIndex = index - 1;
+        if (contactIndex == state.contacts.length) {
+          return _buildFooter(state);
+        }
+
+        final contact = state.contacts[contactIndex];
+        return _ContactRow(
+          contact: contact,
+          onTap: () => context.go('/contacts/${contact.id}'),
+        );
+      },
     );
   }
 
