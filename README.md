@@ -152,3 +152,11 @@ Covered areas include repository local-source-of-truth flow, offline create queu
 - Phone validation is basic (allows digits/spaces/+/-/() and minimum length).
 - List pagination uses `limit/skip` against dummyjson and appends/saves pages into local DB.
 - Sync queue processes jobs in order and retries failed jobs with exponential backoff up to 5 tries.
+
+## Video 
+https://github.com/user-attachments/assets/17a32d4e-58d7-4f9a-8556-c1a6707f9abf
+
+## APK Link
+https://github.com/Vineetagrawal2005/contact_offline/releases/tag/v1.0.0(Debug)
+
+
