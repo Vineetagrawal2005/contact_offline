@@ -20,7 +20,10 @@ class ContactDetailScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
-            onPressed: () => context.go('/contacts/$contactId/edit'),
+            onPressed: () async {
+              await context.push('/contacts/$contactId/edit');
+              ref.invalidate(contactDetailProvider(contactId));
+            },
           ),
           IconButton(
             icon: const Icon(Icons.delete),

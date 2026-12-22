@@ -95,7 +95,10 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => context.go('/contacts/new'),
+        onPressed: () async {
+          await context.push('/contacts/new');
+          await ref.read(contactListProvider.notifier).loadFromLocal();
+        },
         child: const Icon(Icons.add),
       ),
     );
@@ -201,7 +204,10 @@ class _ContactListScreenState extends ConsumerState<ContactListScreen> {
         final contact = state.contacts[contactIndex];
         return _ContactRow(
           contact: contact,
-          onTap: () => context.go('/contacts/${contact.id}'),
+          onTap: () async {
+            await context.push('/contacts/${contact.id}');
+            await ref.read(contactListProvider.notifier).loadFromLocal();
+          },
         );
       },
     );
