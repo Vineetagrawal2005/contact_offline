@@ -106,10 +106,10 @@ class _ContactFormScreenState extends ConsumerState<ContactFormScreen> {
       if (mounted) {
         Navigator.of(context).pop();
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save contact. Please try again.')),
+          SnackBar(content: Text('Could not save contact: $e')),
         );
       }
     } finally {

@@ -78,6 +78,8 @@ class SyncService {
         final didSync = await _processJob(job);
         if (didSync) changed = true;
       }
+    } catch (_) {
+      // Ignore sync errors here; jobs stay pending/failed for retry.
     } finally {
       _isFlushing = false;
     }
